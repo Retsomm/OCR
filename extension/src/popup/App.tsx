@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const OCR_SERVER_URL = 'https://ocr-43cx.onrender.com'
+const OCR_SERVER_URL = 'https://ocr-43cx.onrender.com/ocr'
 
 type ViewState = 'initial' | 'loading' | 'result' | 'error'
 
