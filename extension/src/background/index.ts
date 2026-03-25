@@ -23,8 +23,34 @@ const handleStartCapture = async (sendResponse: (r: unknown) => void) => {
       return
     }
 
-    // 傳送訊息給 content script 顯示 Overlay
-    await chrome.tabs.sendMessage(tab.id, { action: 'activateOcr' })
+    try {
+      // 先嘗試直接傳訊息（content script 已注入的情況）
+      await chrome.tabs.sendMessage(tab.id, { action: 'activateOcr' })
+    } catch {
+      // content script 尚未注入（頁面在插件載入前就開啟）
+      // 從 manifest 讀取正確的檔案路徑（避免 hash 不符）
+      const manifest = chrome.runtime.getManifest()
+      const contentScript = manifest.content_scripts?.[0]
+
+      if (contentScript?.css?.length) {
+        await chrome.scripting.insertCSS({
+          target: { tabId: tab.id },
+          files: contentScript.css,
+        })
+      }
+
+      if (contentScript?.js?.length) {
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          files: contentScript.js,
+        })
+      }
+
+      // 等待 listener 註冊完成
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      await chrome.tabs.sendMessage(tab.id, { action: 'activateOcr' })
+    }
+
     sendResponse({ success: true })
   } catch (err) {
     sendResponse({ success: false, error: String(err) })
